@@ -13,6 +13,19 @@ production-ready, and the list below is honest about what exists yet.
   locking so two applies can't run at once.
 - Sign-in goes through single sign-on with MFA required, and there are no IAM
   users. (I set this up in the console; it isn't in Terraform yet.)
+- The organization's account structure (Security, Workloads/Prod/NonProd, Sandbox) and account placement are managed in Terraform.
+
+## Account architecture and segregation of duties
+
+| OU | What lives there | Who can reach it | Why it's separate |
+|---|---|---|---|
+| Root (management account) | AWS Organizations, Terraform state, billing | Me only, through short-lived `aws login` sessions | Most powerful account. SCPs don't apply to it, so it's kept nearly empty and used rarely |
+| Security | Identity Center admin account; log archive and security tooling (planned) | Security admins | Keeps identity and audit evidence away from the people running workloads |
+| Workloads / Prod | Live systems (planned) | The deployment pipeline, plus break-glass access | Strictest guardrails |
+| Workloads / NonProd | Build-and-test account | Engineers | Teams can test freely without touching production |
+| Sandbox | Experiments (planned) | Anyone, within tight limits | Freedom to try things, contained by budget and region rules |
+
+**Access model.** IAM Identity Center is administered from a delegated admin account in the Security OU, not the management account. Access to each account is granted by group membership, one admin group per account. Every sign-in, console or CLI, uses short-lived credentials. There are no IAM users and no long-term access keys.
 
 ## What's next
 - Separate accounts for security, logging, workloads, and a sandbox

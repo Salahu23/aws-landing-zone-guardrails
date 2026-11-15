@@ -9,26 +9,27 @@ I'm building this on my own time in a personal AWS account. It's not
 production-ready, and the list below is honest about what exists yet.
 
 ## What's working
-- Terraform state lives in an encrypted, versioned S3 bucket, with native S3
-  locking so two applies can't run at once.
-- Sign-in goes through single sign-on with MFA required, and there are no IAM
-  users. (I set this up in the console; it isn't in Terraform yet.)
-- The organization's account structure (Security, Workloads/Prod/NonProd, Sandbox) and account placement are managed in Terraform.
+- Terraform state lives in an encrypted, versioned S3 bucket. Native S3 locking stops two applies from running at once.
+- Sign-in goes through IAM Identity Center with MFA. There are no IAM users. (I set this up in the console; it isn't in Terraform yet.)
+- The OU structure is in Terraform. I also imported the two accounts AWS created at setup and moved them into Security and NonProd.
 
 ## Account architecture and segregation of duties
 
+This is a one-person lab, so "who can reach it" describes how I'd run it with real teams.
+
 | OU | What lives there | Who can reach it | Why it's separate |
 |---|---|---|---|
-| Root (management account) | AWS Organizations, Terraform state, billing | Me only, through short-lived `aws login` sessions | Most powerful account. SCPs don't apply to it, so it's kept nearly empty and used rarely |
-| Security | Identity Center admin account; log archive and security tooling (planned) | Security admins | Keeps identity and audit evidence away from the people running workloads |
-| Workloads / Prod | Live systems (planned) | The deployment pipeline, plus break-glass access | Strictest guardrails |
-| Workloads / NonProd | Build-and-test account | Engineers | Teams can test freely without touching production |
-| Sandbox | Experiments (planned) | Anyone, within tight limits | Freedom to try things, contained by budget and region rules |
+| Root (management account) | Organizations, Terraform state, billing | Me, through short-lived `aws login` sessions | It's the most powerful account and SCPs don't apply to it, so I keep it nearly empty and rarely use it |
+| Security | Identity Center admin account; log archive and security tooling later | Security admins | People running workloads shouldn't be able to touch identity or delete audit logs |
+| Workloads / Prod | Live systems (none yet) | The deploy pipeline, plus break-glass access | Gets the strictest SCPs |
+| Workloads / NonProd | The build-and-test account | Engineers | Lets people break things without touching prod |
+| Sandbox | Experiments (none yet) | Anyone | Budget and region limits keep experiments from getting expensive |
 
-**Access model.** IAM Identity Center is administered from a delegated admin account in the Security OU, not the management account. Access to each account is granted by group membership, one admin group per account. Every sign-in, console or CLI, uses short-lived credentials. There are no IAM users and no long-term access keys.
+### Access model
+Identity Center runs from a delegated admin account in the Security OU, so day-to-day access never goes through the management account. Each account has its own admin group, and you get access by being in that group. Console and CLI sign-ins both use short-lived credentials, and there are no long-term access keys anywhere.
 
 ## What's next
-- Separate accounts for security, logging, workloads, and a sandbox
+- A log archive account in the Security OU that collects CloudTrail logs workloads can't delete
 - Service Control Policies that lock down root, restrict regions, and block
   public S3 buckets
 - Role-based access with permission boundaries
